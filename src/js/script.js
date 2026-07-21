@@ -32,10 +32,10 @@ function setActiveLink(clickedLink, updateTitle = false) {
   );
   if (!links.length) return;
 
+  const currentFile = window.location.pathname.split('/').pop();
   let activeLink = clickedLink;
   if (!activeLink) {
-    const hash = window.location.hash;
-    activeLink = hash ? links.find((link) => link.hash === hash) : null;
+    activeLink = links.find((link) => link.getAttribute('href') === currentFile);
   }
   if (!activeLink) activeLink = links[0];
 
@@ -120,8 +120,16 @@ function initialiseDashboard() {
         window.location.href = 'index.html';
         return;
       }
+      // Page links (e.g. customer-bookings.html) navigate normally; hash links scroll on the same page
+      const href = link.getAttribute('href') || '';
+      if (!href.startsWith('#')) {
+        closeSidebar();
+        return;
+      }
       event.preventDefault();
-      window.location.hash = link.hash;
+      const target = document.getElementById(href.slice(1));
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+      window.location.hash = href;
       setActiveLink(link, true);
       closeSidebar();
       showToast(`${getLinkLabel(link)} selected.`);
@@ -171,20 +179,48 @@ function initialiseDashboard() {
   });
   updateBookingSummary();
   setActiveLink();
-  window.addEventListener('hashchange', () => setActiveLink());
+  const hashTarget = document.getElementById(window.location.hash.slice(1));
+  if (hashTarget) hashTarget.scrollIntoView({ behavior: 'smooth' });
+  window.addEventListener('hashchange', () => {
+    setActiveLink();
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+  });
   // Remove potential UI-locking by ensuring sidebar-backdrop never blocks clicks permanently
   // (Intentionally no global click handlers here; sidebar handled only by menu button + backdrop.)
 
   document.querySelectorAll('.header-right .material-icons-outlined').forEach((icon) => {
     icon.setAttribute('tabindex', '0');
     icon.setAttribute('role', 'button');
-    icon.setAttribute('aria-label', `${icon.textContent.trim()} panel`);
-    const action = () => showToast(`${icon.textContent.trim()} panel opened.`);
+    const iconName = icon.textContent.trim();
+    icon.setAttribute('aria-label', `${iconName} panel`);
+    let action;
+    if (iconName === 'account_circle') {
+      action = () => {
+        const current = JSON.parse(localStorage.getItem('carwash-current-user') || '{}');
+        const profilePage = current.role ? `${current.role}-profile.html` : 'login.html';
+        window.location.href = profilePage;
+      };
+    } else {
+      action = () => showToast(`${iconName} panel opened.`);
+    }
     icon.addEventListener('click', action);
     icon.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') action();
     });
   });
+
+  document.querySelectorAll('.demo-form:not(.profile-form)').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      showToast('Saved successfully.');
+    });
+  });
+  document.querySelectorAll('.demo-button').forEach((button) => {
+    button.addEventListener('click', () => showToast('Action recorded.'));
+  });
+  initialiseProfile();
 }
 
 function initialiseRegistration() {
@@ -224,6 +260,30 @@ function initialiseLogin() {
     }
     localStorage.setItem('carwash-current-user', JSON.stringify({ name: user.name, email: user.email, role: user.role }));
     window.location.href = pagesByRole[user.role];
+  });
+}
+
+function initialiseProfile() {
+  const form = document.querySelector('.profile-form');
+  if (!form) return;
+  const current = JSON.parse(localStorage.getItem('carwash-current-user') || '{}');
+  if (current.name) form.querySelector('[name="name"]').value = current.name;
+  if (current.email) form.querySelector('[name="email"]').value = current.email;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const formData = new FormData(form);
+    const name = formData.get('name').trim();
+    const email = formData.get('email').trim().toLowerCase();
+    const users = getUsers();
+    const existing = users.find((user) => user.email === current.email);
+    if (existing) {
+      existing.name = name;
+      existing.email = email;
+    }
+    localStorage.setItem(userStorageKey, JSON.stringify(users));
+    localStorage.setItem('carwash-current-user', JSON.stringify({ ...current, name, email }));
+    showToast('Profile updated successfully.');
   });
 }
 
