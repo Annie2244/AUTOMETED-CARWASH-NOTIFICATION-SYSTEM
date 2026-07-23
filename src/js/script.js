@@ -305,4 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initialiseDashboard();
   initialiseRegistration();
   initialiseLogin();
+  if (typeof setupDashboardSwitcher === 'function') {
+    setupDashboardSwitcher();
+  }
 });
