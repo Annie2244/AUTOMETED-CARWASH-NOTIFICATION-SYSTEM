@@ -43,7 +43,7 @@ function displayCurrentUser() {
     const greeting = document.createElement('span');
     greeting.className = 'user-greeting';
     greeting.style.cssText = 'font-size:13px;margin-left:12px;opacity:0.9;';
-    greeting.textContent = `👋 ${user.name}`;
+    greeting.textContent = `Hello ${user.name}`;
     headerLeft.appendChild(greeting);
   }
 }
