@@ -1,21 +1,45 @@
 const pagesByRole = { admin: 'admin.html', attendant: 'attendant.html', customer: 'customer.html' };
-const userStorageKey = 'carwash-users';
-const bookingStorageKey = 'carwash-bookings';
 
-/* ───── LOCAL STORAGE HELPERS ───── */
-function getUsers() {
-  return JSON.parse(localStorage.getItem(userStorageKey) || '[]');
+/* ===== API HELPERS ===== */
+
+async function apiGet(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`GET ${url} failed`);
+  return res.json();
 }
 
-function getBookings() {
-  return JSON.parse(localStorage.getItem(bookingStorageKey) || '[]');
+async function apiPost(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `POST ${url} failed`);
+  return data;
+}
+
+async function apiPut(url, body) {
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `PUT ${url} failed`);
+  return data;
 }
 
 function getCurrentUser() {
-  return JSON.parse(localStorage.getItem('carwash-current-user'));
+  return JSON.parse(localStorage.getItem('carwash-current-user') || '{}');
 }
 
-/* ───── TOAST ───── */
+function setCurrentUser(user) {
+  localStorage.setItem('carwash-current-user', JSON.stringify(user));
+}
+
+/* ===== UI HELPERS ===== */
+
 function showToast(message, type = 'success') {
   let toast = document.querySelector('.toast');
   if (!toast) {
@@ -30,25 +54,6 @@ function showToast(message, type = 'success') {
   showToast.timeoutId = window.setTimeout(() => toast.classList.remove('toast-visible'), 3200);
 }
 
-/* ───── USER GREETING ───── */
-function displayCurrentUser() {
-  const user = getCurrentUser();
-  if (!user) return;
-
-  const headerLeft = document.querySelector('.header-left');
-  if (headerLeft) {
-    const old = headerLeft.querySelector('.user-greeting');
-    if (old) old.remove();
-
-    const greeting = document.createElement('span');
-    greeting.className = 'user-greeting';
-    greeting.style.cssText = 'font-size:13px;margin-left:12px;opacity:0.9;';
-    greeting.textContent = `Hello ${user.name}`;
-    headerLeft.appendChild(greeting);
-  }
-}
-
-/* ───── SIDEBAR ───── */
 function getLinkLabel(link) {
   const textNode = Array.from(link.childNodes).find(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()
@@ -62,9 +67,9 @@ function setActiveLink(clickedLink, updateTitle = false) {
   );
   if (!links.length) return;
 
+  const hash = window.location.hash;
   let activeLink = clickedLink;
   if (!activeLink) {
-    const hash = window.location.hash;
     activeLink = hash ? links.find((link) => link.hash === hash) : null;
   }
   if (!activeLink) activeLink = links[0];
@@ -72,9 +77,14 @@ function setActiveLink(clickedLink, updateTitle = false) {
   links.forEach((link) => link.classList.remove('active'));
   activeLink.classList.add('active');
 
-  if (updateTitle) {
-    const mainTitle = document.querySelector('.main-title h2');
-    if (mainTitle) mainTitle.textContent = getLinkLabel(activeLink).toUpperCase();
+  const mainTitle = document.querySelector('.main-title h2');
+  if (mainTitle) {
+    if (!mainTitle.dataset.defaultTitle) mainTitle.dataset.defaultTitle = mainTitle.textContent;
+    if (updateTitle || hash) {
+      mainTitle.textContent = getLinkLabel(activeLink).toUpperCase();
+    } else {
+      mainTitle.textContent = mainTitle.dataset.defaultTitle;
+    }
   }
 }
 
@@ -119,112 +129,140 @@ function addDashboardBackground() {
   document.body.prepend(video);
 }
 
-/* ───── BOOKINGS ───── */
-function saveBooking(booking) {
-  const bookings = getBookings();
-  bookings.push(booking);
-  localStorage.setItem(bookingStorageKey, JSON.stringify(bookings));
-}
+/* ===== LIVE DATA RENDERING (real API data, no hardcoded rows) ===== */
 
-function loadMyBookings() {
-  const user = getCurrentUser();
-  const container = document.getElementById('my-bookings-list');
-  if (!container || !user) return;
-
-  const myBookings = getBookings().filter(b => b.email === user.email);
-
-  if (myBookings.length === 0) {
-    container.innerHTML = '<p class="muted" style="text-align:left;">You have no bookings yet. Book a service above!</p>';
+async function renderLiveData() {
+  let bookings = [];
+  let customers = [];
+  try {
+    [bookings, customers] = await Promise.all([apiGet('/api/bookings'), apiGet('/api/customers')]);
+  } catch (err) {
+    console.error('Failed to load live data:', err);
     return;
   }
 
-  container.innerHTML = myBookings.map(b => `
-    <div class="feedback">
-      <b>${b.service} <span>${b.date} at ${b.time}</span></b>
-      <p>Payment: ${b.payment} · <span class="badge confirmed">Confirmed</span></p>
-    </div>
-  `).join('');
-}
+  const current = getCurrentUser();
+  const myBookings = bookings.filter((b) => b.customerEmail === current.email);
 
-function loadAllBookings() {
-  const container = document.querySelector('#all-bookings-list tbody');
-  if (!container) return;
-
-  const bookings = getBookings();
-
-  if (bookings.length === 0) {
-    container.innerHTML = '<tr><td colspan="4" class="muted">No bookings yet.</td></tr>';
-    return;
+  const myBookingsList = document.getElementById('my-bookings-list');
+  if (myBookingsList) {
+    myBookingsList.innerHTML = myBookings.length
+      ? myBookings
+          .map(
+            (b) => `
+      <div class="feedback">
+        <b>${b.service}</b>
+        <p>${b.date} at ${b.time} · KSh ${b.amount} · ${b.payment} · <span class="badge confirmed">${b.status}</span></p>
+      </div>`
+          )
+          .join('')
+      : '<p class="muted" style="text-align:left;">You have no bookings yet.</p>';
   }
 
-  container.innerHTML = bookings.map(b => `
-    <tr>
-      <td>${b.customerName}</td>
-      <td>${b.service}</td>
-      <td>${b.date}, ${b.time}</td>
-      <td><span class="badge confirmed">Confirmed</span></td>
-    </tr>
-  `).join('');
-}
-
-function loadAttendantBookings() {
-  const container = document.getElementById('attendant-bookings-list');
-  if (!container) return;
-
-  const bookings = getBookings();
-
-  if (bookings.length === 0) {
-    container.innerHTML = '<p class="muted" style="text-align:left;">No bookings yet.</p>';
-    return;
+  const myPaymentsList = document.getElementById('my-payments-list');
+  if (myPaymentsList) {
+    myPaymentsList.innerHTML = myBookings.length
+      ? myBookings
+          .map(
+            (b) => `
+      <tr><td>${b.service}</td><td>KSh ${b.amount}</td><td>${b.payment}</td><td><span class="badge confirmed">${b.status}</span></td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="4" class="muted">No payments yet.</td></tr>';
   }
 
-  container.innerHTML = bookings.map(b => `
-    <div class="feedback">
-      <b>${b.customerName} <span>${b.service}</span></b>
-      <p>${b.date} at ${b.time} · Payment: ${b.payment} · <span class="badge confirmed">Confirmed</span></p>
-    </div>
-  `).join('');
-}
+  const attendantBookingsList = document.getElementById('attendant-bookings-list');
+  if (attendantBookingsList) {
+    attendantBookingsList.innerHTML = bookings.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Customer</th><th>Service</th><th>Date</th><th>Time</th><th>Status</th></tr></thead><tbody>${bookings
+          .map(
+            (b) => `
+      <tr><td>${b.customerName}</td><td>${b.service}</td><td>${b.date}</td><td>${b.time}</td><td><span class="badge confirmed">${b.status}</span></td></tr>`
+          )
+          .join('')}</tbody></table></div>`
+      : '<p class="muted" style="text-align:left;">No bookings yet.</p>';
+  }
 
-function updateDynamicStats() {
-  const bookings = getBookings();
-  const users = getUsers();
+  const attendantPaymentsList = document.getElementById('attendant-payments-list');
+  if (attendantPaymentsList) {
+    attendantPaymentsList.innerHTML = bookings.length
+      ? bookings
+          .map(
+            (b) => `
+      <tr><td>${b.customerName}</td><td>${b.service}</td><td>KSh ${b.amount}</td><td>${b.payment}</td><td><span class="badge confirmed">${b.status}</span></td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="5" class="muted">No payments yet.</td></tr>';
+  }
 
-  const totalBookingsEl = document.querySelector('.stat-card:first-child strong');
+  const totalBookingsEl = document.getElementById('total-bookings-count');
   if (totalBookingsEl) totalBookingsEl.textContent = bookings.length;
 
-  const customerCount = users.filter(u => u.role === 'customer').length;
-  const customerStatEl = document.querySelector('.system-summary div:first-child strong');
-  if (customerStatEl) customerStatEl.textContent = customerCount;
+  const reportsTotalEl = document.getElementById('reports-total-bookings');
+  if (reportsTotalEl) reportsTotalEl.textContent = bookings.length;
 
-  const myBookings = getCurrentUser()
-    ? getBookings().filter(b => b.email === getCurrentUser().email)
-    : [];
-  const bookingCountEl = document.querySelector('[href="#appointments"] .badge-count');
-  if (bookingCountEl) bookingCountEl.textContent = myBookings.length;
+  const registeredCustomers = customers.filter((c) => c.role === 'customer');
+  const custCountEl = document.getElementById('registered-customers-count');
+  if (custCountEl) custCountEl.textContent = registeredCustomers.length;
+
+  const totalRevenue = bookings.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+  const revenueEl = document.getElementById('total-revenue-amount');
+  if (revenueEl) revenueEl.textContent = `KSh ${totalRevenue.toLocaleString()}`;
+
+  const transactionsEl = document.getElementById('total-transactions-count');
+  if (transactionsEl) transactionsEl.textContent = bookings.length;
+
+  const paymentsRevenueEl = document.getElementById('payments-total-revenue');
+  if (paymentsRevenueEl) paymentsRevenueEl.textContent = `KSh ${totalRevenue.toLocaleString()}`;
+
+  const paymentsCompletedEl = document.getElementById('payments-completed-revenue');
+  if (paymentsCompletedEl) paymentsCompletedEl.textContent = `KSh ${totalRevenue.toLocaleString()}`;
+
+  const reportsRevenueEl = document.getElementById('reports-revenue');
+  if (reportsRevenueEl) reportsRevenueEl.textContent = `KSh ${totalRevenue.toLocaleString()}`;
+
+  const bookingsRowsHtml = bookings.length
+    ? bookings
+        .map(
+          (b) => `
+    <tr><td>${b.customerName}</td><td>${b.service}</td><td>${b.date}, ${b.time}</td><td><span class="badge confirmed">${b.status}</span></td></tr>`
+        )
+        .join('')
+    : '<tr><td colspan="4" class="muted">No bookings yet.</td></tr>';
+  const previewList = document.getElementById('all-bookings-list');
+  if (previewList) previewList.innerHTML = bookingsRowsHtml;
+  const fullList = document.getElementById('all-bookings-table');
+  if (fullList) fullList.innerHTML = bookingsRowsHtml;
+
+  const customersTable = document.getElementById('registered-customers-table');
+  if (customersTable) {
+    customersTable.innerHTML = registeredCustomers.length
+      ? registeredCustomers.map((c) => `<tr><td>${c.name}</td><td>${c.email}</td><td>${c.role}</td></tr>`).join('')
+      : '<tr><td colspan="3" class="muted">No customers yet.</td></tr>';
+  }
+
+  const paymentsTable = document.getElementById('admin-payments-table');
+  if (paymentsTable) {
+    paymentsTable.innerHTML = bookings.length
+      ? bookings
+          .map(
+            (b) => `
+      <tr><td>${b.customerName}</td><td>${b.service}</td><td>KSh ${b.amount}</td><td>${b.payment}</td><td><span class="badge confirmed">${b.status}</span></td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="5" class="muted">No payments yet.</td></tr>';
+  }
 }
 
-/* ───── DASHBOARD INIT ───── */
 function initialiseDashboard() {
   if (!document.body.classList.contains('dashboard-page')) return;
-
   addDashboardBackground();
-  displayCurrentUser();
-
   const sidebarBackdrop = document.createElement('button');
   sidebarBackdrop.type = 'button';
   sidebarBackdrop.className = 'sidebar-backdrop';
   sidebarBackdrop.setAttribute('aria-label', 'Close navigation menu');
-  sidebarBackdrop.addEventListener('click', closeSidebar);
+  sidebarBackdrop.addEventListener('click', () => closeSidebar());
   document.body.append(sidebarBackdrop);
-
-  const sidebarList = document.querySelector('.sidebar-list');
-  if (sidebarList && !sidebarList.querySelector('[data-action="logout"]')) {
-    const logoutItem = document.createElement('li');
-    logoutItem.className = 'sidebar-list-item sidebar-logout';
-    logoutItem.innerHTML = '<a href="index.html" data-action="logout"><span class="material-icons-outlined">logout</span> Logout</a>';
-    sidebarList.append(logoutItem);
-  }
 
   document.querySelector('.menu-icon')?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -240,22 +278,20 @@ function initialiseDashboard() {
         window.location.href = 'index.html';
         return;
       }
+      const href = link.getAttribute('href') || '';
+      if (!href.startsWith('#')) {
+        closeSidebar();
+        return;
+      }
       event.preventDefault();
-      window.location.hash = link.hash;
+      window.location.hash = href;
       setActiveLink(link, true);
+      if (typeof updateDashboardView === 'function') updateDashboardView();
       closeSidebar();
       showToast(`${getLinkLabel(link)} selected.`);
-
-      if (link.hash === '#bookings' || link.hash === '#appointments') {
-        loadAllBookings();
-        loadMyBookings();
-      }
     });
   });
 
-  document.querySelectorAll('.product-button').forEach((button) => {
-    button.addEventListener('click', () => showToast('This action is ready to connect to your backend.'));
-  });
   document.querySelectorAll('.text-button').forEach((button) => {
     button.addEventListener('click', () => showToast(`${button.textContent.trim()} selected.`));
   });
@@ -266,7 +302,6 @@ function initialiseDashboard() {
     });
   });
 
-  /* ───── BOOKING FORM ───── */
   const bookingForm = document.querySelector('.booking-form');
   const availabilityButton = document.getElementById('availability-button');
   const availabilityMessage = document.querySelector('.availability-message');
@@ -280,83 +315,96 @@ function initialiseDashboard() {
   }
 
   serviceSelect?.addEventListener('change', updateBookingSummary);
-
   availabilityButton?.addEventListener('click', () => {
     if (!bookingForm.reportValidity()) return;
     availabilityMessage.textContent = 'This time slot is available. You can proceed to payment.';
   });
-
   document.querySelectorAll('.payment-option').forEach((option) => {
     option.addEventListener('click', () => {
-      document.querySelectorAll('.payment-option').forEach((item) => item.classList.remove('active'));
+      const group = option.closest('.payment-options');
+      group?.querySelectorAll('.payment-option').forEach((item) => item.classList.remove('active'));
       option.classList.add('active');
       option.querySelector('input').checked = true;
     });
   });
 
-  bookingForm?.addEventListener('submit', (event) => {
+  bookingForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!bookingForm.reportValidity()) return;
+    updateBookingSummary();
 
-    const user = getCurrentUser();
-    if (!user) {
-      showToast('Please log in first.', 'error');
-      return;
+    const [service, amount] = serviceSelect.value.split('|');
+    const current = getCurrentUser();
+
+    try {
+      await apiPost('/api/bookings', {
+        customerName: current.name || 'Guest',
+        customerEmail: current.email || '',
+        service,
+        amount,
+        date: bookingForm.querySelector('[name="date"]')?.value || '',
+        time: bookingForm.querySelector('[name="time"]')?.value || '',
+        payment: bookingForm.querySelector('input[name="payment"]:checked')?.value || 'N/A',
+      });
+      await renderLiveData();
+      showToast('Booking created successfully.');
+    } catch (err) {
+      showToast('Could not save booking. Please try again.', 'error');
+      console.error(err);
     }
-
-    const formData = new FormData(bookingForm);
-    const [service, amount] = formData.get('service').split('|');
-    const date = formData.get('date');
-    const time = formData.get('time');
-    const payment = bookingForm.querySelector('input[name="payment"]:checked')?.value || 'Cash';
-
-    const booking = {
-      id: Date.now(),
-      customerName: user.name,
-      email: user.email,
-      service,
-      amount: parseInt(amount),
-      date,
-      time,
-      payment,
-      status: 'Confirmed',
-      createdAt: new Date().toISOString()
-    };
-
-    saveBooking(booking);
-    updateBookingSummary();
-    showToast(`Booking confirmed! ${service} on ${date} at ${time}. Payment: ${payment}`);
-    bookingForm.reset();
-    updateBookingSummary();
-    updateDynamicStats();
   });
-
   updateBookingSummary();
+
   setActiveLink();
-  window.addEventListener('hashchange', () => setActiveLink());
+  window.addEventListener('hashchange', () => {
+    setActiveLink();
+    if (typeof updateDashboardView === 'function') updateDashboardView();
+  });
 
   document.querySelectorAll('.header-right .material-icons-outlined').forEach((icon) => {
     icon.setAttribute('tabindex', '0');
     icon.setAttribute('role', 'button');
-    icon.setAttribute('aria-label', `${icon.textContent.trim()} panel`);
-    const action = () => showToast(`${icon.textContent.trim()} panel opened.`);
+    const iconName = icon.textContent.trim();
+    icon.setAttribute('aria-label', `${iconName} panel`);
+    let action;
+    if (iconName === 'account_circle') {
+      action = () => { window.location.hash = '#profile'; };
+    } else {
+      action = () => showToast(`${iconName} panel opened.`);
+    }
     icon.addEventListener('click', action);
     icon.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') action();
     });
   });
 
-  loadMyBookings();
-  loadAllBookings();
-  loadAttendantBookings();
-  updateDynamicStats();
+  document.querySelectorAll('.demo-form:not(.profile-form)').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      showToast('Saved successfully.');
+    });
+  });
+  document.querySelectorAll('.demo-button').forEach((button) => {
+    button.addEventListener('click', () => showToast('Action recorded.'));
+  });
+
+  initialiseProfile();
+  renderLiveData();
 }
 
-/* ───── REGISTRATION ───── */
+function isValidPassword(password) {
+  if (password.length < 6) return false;
+  const digitCount = (password.match(/[0-9]/g) || []).length;
+  const hasLetter = /[A-Za-z]/.test(password);
+  const hasSymbol = /[^A-Za-z0-9]/.test(password);
+  return digitCount >= 2 && hasLetter && hasSymbol;
+}
+
 function initialiseRegistration() {
   const form = document.querySelector('#register-form form');
   if (!form) return;
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(form);
     const name = formData.get('name').trim();
@@ -364,55 +412,69 @@ function initialiseRegistration() {
     const password = formData.get('password');
     const role = formData.get('role');
 
-    // ─── Password validation ───
-    const hasLetter = /[a-zA-Z]/.test(password);
-    const hasDigit = /\d/.test(password);
-    const hasSymbol = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
-    const isLongEnough = password.length >= 8;
-
-    if (!hasLetter || !hasDigit || !hasSymbol || !isLongEnough) {
-      showToast(
-        'Password must be at least 8 characters and include letters, digits, and symbols.',
-        'error'
-      );
+    if (!isValidPassword(password)) {
+      showToast('Password needs at least 6 characters, 2 numbers, a letter, and a symbol.', 'error');
       return;
     }
-    // ───────────────────────────
 
-    const users = getUsers();
-    if (users.some((user) => user.email === email)) {
-      showToast('An account with this email already exists.', 'error');
-      return;
+    try {
+      const { user } = await apiPost('/api/register', { name, email, password, role });
+      setCurrentUser(user);
+      window.location.href = pagesByRole[user.role];
+    } catch (err) {
+      showToast(err.message || 'Registration failed.', 'error');
     }
-    users.push({ name, email, password, role });
-    localStorage.setItem(userStorageKey, JSON.stringify(users));
-    localStorage.setItem('carwash-current-user', JSON.stringify({ name, email, role }));
-    window.location.href = pagesByRole[role];
   });
 }
 
-/* ───── LOGIN ───── */
 function initialiseLogin() {
   const form = document.querySelector('#login-form form');
   if (!form) return;
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(form);
     const email = formData.get('email').trim().toLowerCase();
     const password = formData.get('password');
-    const user = getUsers().find((entry) => entry.email === email && entry.password === password);
-    if (!user) {
-      showToast('Incorrect email or password. Register an account first.', 'error');
-      return;
+
+    try {
+      const { user } = await apiPost('/api/login', { email, password });
+      setCurrentUser(user);
+      window.location.href = pagesByRole[user.role];
+    } catch (err) {
+      showToast(err.message || 'Incorrect email or password.', 'error');
     }
-    localStorage.setItem('carwash-current-user', JSON.stringify({ name: user.name, email: user.email, role: user.role }));
-    window.location.href = pagesByRole[user.role];
   });
 }
 
-/* ───── BOOT ───── */
+function initialiseProfile() {
+  const form = document.querySelector('.profile-form');
+  if (!form) return;
+  const current = getCurrentUser();
+  if (current.name) form.querySelector('[name="name"]').value = current.name;
+  if (current.email) form.querySelector('[name="email"]').value = current.email;
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const formData = new FormData(form);
+    const name = formData.get('name').trim();
+    const email = formData.get('email').trim().toLowerCase();
+
+    try {
+      const { user } = await apiPut(`/api/customers/${encodeURIComponent(current.email)}`, { name, email });
+      setCurrentUser({ ...current, ...user });
+      showToast('Profile updated successfully.');
+    } catch (err) {
+      showToast(err.message || 'Could not update profile.', 'error');
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initialiseDashboard();
   initialiseRegistration();
   initialiseLogin();
+  if (typeof setupDashboardSwitcher === 'function') {
+    setupDashboardSwitcher();
+  }
 });

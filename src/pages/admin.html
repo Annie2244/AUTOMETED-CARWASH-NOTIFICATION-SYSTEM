@@ -37,6 +37,7 @@
         <li class="sidebar-list-item"><a href="#payments"><span class="material-icons-outlined">payments</span> Payments</a></li>
         <li class="sidebar-list-item"><a href="#reports"><span class="material-icons-outlined">assessment</span> Reports</a></li>
         <li class="sidebar-list-item"><a href="#settings"><span class="material-icons-outlined">settings</span> Settings</a></li>
+        <li class="sidebar-list-item"><a href="#profile"><span class="material-icons-outlined">account_circle</span> Profile</a></li>
         <li class="sidebar-list-item sidebar-logout"><a href="index.html" data-action="logout"><span class="material-icons-outlined">logout</span> Logout</a></li>
       </ul>
     </aside>
@@ -47,6 +48,7 @@
         <h2>Admin Dashboard</h2>
       </div>
 
+      <!-- OVERVIEW -->
       <section class="stat-grid" id="overview">
         <article class="stat-card">
           <span class="material-icons-outlined">calendar_month</span>
@@ -62,12 +64,12 @@
         </article>
         <article class="stat-card">
           <span class="material-icons-outlined">payments</span>
-          <div><small>Total revenue</small><strong>KSh 100,000</strong></div>
+          <div><small>Total revenue</small><strong id="total-revenue-amount">KSh 0</strong></div>
         </article>
       </section>
 
       <section class="dashboard-columns">
-        <article class="panel" id="services">
+        <article class="panel" id="services-preview">
           <div class="panel-heading">
             <h3>Service Progress Overview</h3>
             <button class="text-button" type="button">View report</button>
@@ -94,7 +96,7 @@
         </article>
       </section>
 
-      <section class="dashboard-columns" id="bookings">
+      <section class="dashboard-columns" id="bookings-preview">
         <article class="panel">
           <div class="panel-heading">
             <h3>Customer Feedback</h3>
@@ -112,15 +114,10 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Service</th>
-                  <th>Date &amp; time</th>
-                  <th>Status</th>
-                </tr>
+                <tr><th>Customer</th><th>Service</th><th>Date &amp; time</th><th>Status</th></tr>
               </thead>
               <tbody id="all-bookings-list">
-                <tr><td colspan="4" class="muted">Loading...</td></tr>
+                <tr><td colspan="4" class="muted">No bookings yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -141,9 +138,142 @@
           <p>System status<strong>All systems operational</strong></p>
         </div>
       </section>
+
+      <!-- BOOKINGS -->
+      <section id="bookings">
+        <section class="panel">
+          <div class="panel-heading"><h3>All bookings</h3><button type="button" class="text-button demo-button">Export</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Service</th><th>Date &amp; time</th><th>Status</th></tr></thead>
+              <tbody id="all-bookings-table">
+                <tr><td colspan="4" class="muted">No bookings yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- SERVICES -->
+      <section id="services">
+        <section class="panel">
+          <div class="panel-heading"><h3>Available services</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Service</th><th>Price</th><th>Available</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>Car wash</td><td>KSh 400</td><td><input type="checkbox" checked></td><td><button type="button" class="demo-button text-button">Edit</button></td></tr>
+                <tr><td>Home cleaning</td><td>KSh 500</td><td><input type="checkbox" checked></td><td><button type="button" class="demo-button text-button">Edit</button></td></tr>
+                <tr><td>Electrical service</td><td>KSh 800</td><td><input type="checkbox" checked></td><td><button type="button" class="demo-button text-button">Edit</button></td></tr>
+                <tr><td>Painting</td><td>KSh 1,000</td><td><input type="checkbox"></td><td><button type="button" class="demo-button text-button">Edit</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Add new service</h3></div>
+          <form class="demo-form">
+            <div class="form-grid">
+              <label>Service name<input type="text" name="service" required></label>
+              <label>Price (KSh)<input type="number" name="price" required></label>
+            </div>
+            <button type="submit" class="primary-action">Add service</button>
+          </form>
+        </section>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section id="customers">
+        <section class="panel">
+          <div class="panel-heading"><h3>Registered customers</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+              <tbody id="registered-customers-table">
+                <tr><td colspan="3" class="muted">No customers yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- PAYMENTS -->
+      <section id="payments">
+        <section class="stat-grid">
+          <article class="stat-card"><span class="material-icons-outlined">payments</span><div><small>Total revenue</small><strong id="payments-total-revenue">KSh 0</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">pending_actions</span><div><small>Pending</small><strong>KSh 0</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">check_circle</span><div><small>Completed</small><strong id="payments-completed-revenue">KSh 0</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">credit_card</span><div><small>Transactions</small><strong id="total-transactions-count">0</strong></div></article>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Payment transactions</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Service</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+              <tbody id="admin-payments-table">
+                <tr><td colspan="5" class="muted">No payments yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="reports">
+        <section class="stat-grid">
+          <article class="stat-card"><span class="material-icons-outlined">calendar_month</span><div><small>Total bookings</small><strong id="reports-total-bookings">0</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">task_alt</span><div><small>Completed</small><strong>96</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">payments</span><div><small>Revenue</small><strong id="reports-revenue">KSh 0</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">star</span><div><small>Avg rating</small><strong>—</strong></div></article>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Weekly bookings</h3><span class="muted">Last 7 days</span></div>
+          <div class="chart">
+            <svg viewBox="0 0 460 190" role="img" aria-label="Weekly booking chart">
+              <path class="chart-grid" d="M15 25H445M15 70H445M15 115H445M15 160H445"/>
+              <polyline class="chart-line" points="20,150 85,110 150,70 215,115 280,92 345,45 430,28"/>
+              <polyline class="chart-line-secondary" points="20,130 85,140 150,108 215,135 280,100 345,125 430,80"/>
+            </svg>
+            <div class="chart-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="settings">
+        <section class="panel">
+          <div class="panel-heading"><h3>Business settings</h3></div>
+          <form class="demo-form">
+            <div class="form-grid">
+              <label>Business name<input type="text" name="business" value="Carwash Pro" required></label>
+              <label>Contact email<input type="email" name="email" value="info@carwash.com" required></label>
+              <label>Phone<input type="tel" name="phone" value="+254 712 345 678" required></label>
+            </div>
+            <label><input type="checkbox" name="notifications" checked> Send email notifications</label>
+            <button type="submit" class="primary-action">Save settings</button>
+          </form>
+        </section>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="profile">
+        <section class="panel">
+          <div class="panel-heading"><h3>My Profile</h3></div>
+          <form class="profile-form demo-form">
+            <div class="form-grid">
+              <label>Full name<input type="text" name="name" placeholder="Your name" required></label>
+              <label>Email<input type="email" name="email" placeholder="you@example.com" required></label>
+              <label>Role<input type="text" name="role" value="admin" disabled></label>
+            </div>
+            <button type="submit" class="primary-action">Update profile</button>
+          </form>
+        </section>
+      </section>
+
     </main>
   </div>
 
+  <script src="../js/dashboard-switcher.js"></script>
   <script src="../js/script.js"></script>
 </body>
 </html>

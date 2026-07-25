@@ -32,6 +32,7 @@
         <li class="sidebar-list-item"><a href="#appointments"><span class="material-icons-outlined">event_note</span> My bookings</a></li>
         <li class="sidebar-list-item"><a href="#payments"><span class="material-icons-outlined">payments</span> Payments</a></li>
         <li class="sidebar-list-item"><a href="#support"><span class="material-icons-outlined">support_agent</span> Contact us</a></li>
+        <li class="sidebar-list-item"><a href="#profile"><span class="material-icons-outlined">account_circle</span> Profile</a></li>
         <li class="sidebar-list-item sidebar-logout"><a href="index.html" data-action="logout"><span class="material-icons-outlined">logout</span> Logout</a></li>
       </ul>
     </aside>
@@ -42,6 +43,7 @@
         <h2>Book Your Carwash Service</h2>
       </div>
 
+      <!-- BOOKING -->
       <form class="booking-form" id="booking">
         <section class="panel">
           <div class="panel-heading">
@@ -105,7 +107,7 @@
           </div>
         </section>
 
-        <section class="panel booking-summary" id="payments">
+        <section class="panel booking-summary">
           <div>
             <p class="eyebrow">Booking summary</p>
             <h3>Your selected service</h3>
@@ -115,18 +117,76 @@
         </section>
       </form>
 
-      <section class="panel" id="appointments" style="margin-top:20px;">
+      <!-- MY BOOKINGS -->
+      <section class="panel" id="appointments">
         <div class="panel-heading">
           <h3>My Bookings</h3>
           <span class="material-icons-outlined">event_note</span>
         </div>
         <div id="my-bookings-list">
-          <p class="muted" style="text-align:left;">Loading your bookings...</p>
+          <p class="muted" style="text-align:left;">You have no bookings yet.</p>
         </div>
       </section>
+
+      <!-- PAYMENTS -->
+      <section id="payments">
+        <section class="panel">
+          <div class="panel-heading"><h3>Payment methods</h3></div>
+          <div class="payment-options">
+            <label class="payment-option active"><input type="radio" name="saved-payment" value="mpesa" checked><span class="material-icons-outlined">phone_android</span><b>M-Pesa</b><small>Pay using M-Pesa</small></label>
+            <label class="payment-option"><input type="radio" name="saved-payment" value="card"><span class="material-icons-outlined">credit_card</span><b>Credit / Debit Card</b><small>Pay using card</small></label>
+            <label class="payment-option"><input type="radio" name="saved-payment" value="bank"><span class="material-icons-outlined">account_balance</span><b>Bank Transfer</b><small>Pay using bank</small></label>
+            <label class="payment-option"><input type="radio" name="saved-payment" value="cash"><span class="material-icons-outlined">payments</span><b>Cash</b><small>Pay when service is done</small></label>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Payment history</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Service</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+              <tbody id="my-payments-list">
+                <tr><td colspan="4" class="muted">No payments yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- SUPPORT -->
+      <section id="support">
+        <section class="panel">
+          <div class="panel-heading"><h3>Send us a message</h3></div>
+          <form class="demo-form">
+            <div class="form-grid">
+              <label>Name<input type="text" name="name" required></label>
+              <label>Email<input type="email" name="email" required></label>
+              <label>Subject<input type="text" name="subject" required></label>
+            </div>
+            <label>Message<textarea name="message" rows="4" required></textarea></label>
+            <button type="submit" class="primary-action">Send message</button>
+          </form>
+        </section>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="profile">
+        <section class="panel">
+          <div class="panel-heading"><h3>My Profile</h3></div>
+          <form class="profile-form demo-form">
+            <div class="form-grid">
+              <label>Full name<input type="text" name="name" placeholder="Your name" required></label>
+              <label>Email<input type="email" name="email" placeholder="you@example.com" required></label>
+              <label>Role<input type="text" name="role" value="customer" disabled></label>
+            </div>
+            <button type="submit" class="primary-action">Update profile</button>
+          </form>
+        </section>
+      </section>
+
     </main>
   </div>
 
+  <script src="../js/dashboard-switcher.js"></script>
   <script src="../js/script.js"></script>
 </body>
 </html>

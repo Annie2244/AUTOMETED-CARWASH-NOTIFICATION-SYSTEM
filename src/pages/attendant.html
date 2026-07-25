@@ -29,8 +29,10 @@
       </div>
       <ul class="sidebar-list">
         <li class="sidebar-list-item"><a class="active" href="#bookings"><span class="material-icons-outlined">event</span> Bookings</a></li>
-        <li class="sidebar-list-item"><a href="#notification"><span class="material-icons-outlined">send</span> Notifications</a></li>
+        <li class="sidebar-list-item"><a href="#notifications"><span class="material-icons-outlined">send</span> Notifications</a></li>
         <li class="sidebar-list-item"><a href="#payments"><span class="material-icons-outlined">payments</span> Payments</a></li>
+        <li class="sidebar-list-item"><a href="#profile"><span class="material-icons-outlined">account_circle</span> Profile</a></li>
+        <li class="sidebar-list-item sidebar-logout"><a href="index.html" data-action="logout"><span class="material-icons-outlined">logout</span> Logout</a></li>
       </ul>
     </aside>
 
@@ -40,18 +42,82 @@
         <h2>Today's Bookings</h2>
       </div>
 
+      <!-- BOOKINGS -->
       <section id="bookings" class="panel">
         <div class="panel-heading">
           <h3>All Bookings</h3>
           <span class="material-icons-outlined">event</span>
         </div>
         <div id="attendant-bookings-list">
-          <p class="muted" style="text-align:left;">Loading bookings...</p>
+          <p class="muted" style="text-align:left;">No bookings yet.</p>
         </div>
       </section>
+
+      <!-- NOTIFICATIONS -->
+      <section id="notifications">
+        <section class="panel">
+          <div class="panel-heading"><h3>Send a notification</h3></div>
+          <form class="notification-form demo-form">
+            <label>Customer
+              <select name="customer" required>
+                <option value="">Select customer</option>
+                <option value="john">John Mwangi</option>
+                <option value="jane">Jane Wanjiku</option>
+                <option value="mike">Mike Johnson</option>
+              </select>
+            </label>
+            <label>Subject<input type="text" name="subject" required></label>
+            <label>Message<textarea name="message" rows="4" required></textarea></label>
+            <button type="submit" class="primary-action">Send notification</button>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Sent today</h3></div>
+          <div class="feedback"><b>John Mwangi</b><p>"Your car wash is ready for pickup."</p></div>
+          <div class="feedback"><b>Jane Wanjiku</b><p>"We have a slot at 2:00 PM today."</p></div>
+        </section>
+      </section>
+
+      <!-- PAYMENTS -->
+      <section id="payments">
+        <section class="stat-grid">
+          <article class="stat-card"><span class="material-icons-outlined">payments</span><div><small>Total today</small><strong>KSh 4,200</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">credit_card</span><div><small>M-Pesa</small><strong>KSh 2,400</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">money</span><div><small>Cash</small><strong>KSh 1,800</strong></div></article>
+          <article class="stat-card"><span class="material-icons-outlined">pending_actions</span><div><small>Pending</small><strong>KSh 0</strong></div></article>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h3>Today's payments</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Service</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+              <tbody id="attendant-payments-list">
+                <tr><td colspan="5" class="muted">No payments yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="profile">
+        <section class="panel">
+          <div class="panel-heading"><h3>My Profile</h3></div>
+          <form class="profile-form demo-form">
+            <div class="form-grid">
+              <label>Full name<input type="text" name="name" placeholder="Your name" required></label>
+              <label>Email<input type="email" name="email" placeholder="you@example.com" required></label>
+              <label>Role<input type="text" name="role" value="attendant" disabled></label>
+            </div>
+            <button type="submit" class="primary-action">Update profile</button>
+          </form>
+        </section>
+      </section>
+
     </main>
   </div>
 
+  <script src="../js/dashboard-switcher.js"></script>
   <script src="../js/script.js"></script>
 </body>
 </html>
