@@ -1,10 +1,21 @@
 const pagesByRole = { admin: 'admin.html', attendant: 'attendant.html', customer: 'customer.html' };
 const userStorageKey = 'carwash-users';
+const bookingStorageKey = 'carwash-bookings';
 
+/* ───── LOCAL STORAGE HELPERS ───── */
 function getUsers() {
   return JSON.parse(localStorage.getItem(userStorageKey) || '[]');
 }
 
+function getBookings() {
+  return JSON.parse(localStorage.getItem(bookingStorageKey) || '[]');
+}
+
+function getCurrentUser() {
+  return JSON.parse(localStorage.getItem('carwash-current-user'));
+}
+
+/* ───── TOAST ───── */
 function showToast(message, type = 'success') {
   let toast = document.querySelector('.toast');
   if (!toast) {
@@ -19,6 +30,25 @@ function showToast(message, type = 'success') {
   showToast.timeoutId = window.setTimeout(() => toast.classList.remove('toast-visible'), 3200);
 }
 
+/* ───── USER GREETING ───── */
+function displayCurrentUser() {
+  const user = getCurrentUser();
+  if (!user) return;
+
+  const headerLeft = document.querySelector('.header-left');
+  if (headerLeft) {
+    const old = headerLeft.querySelector('.user-greeting');
+    if (old) old.remove();
+
+    const greeting = document.createElement('span');
+    greeting.className = 'user-greeting';
+    greeting.style.cssText = 'font-size:13px;margin-left:12px;opacity:0.9;';
+    greeting.textContent = `👋 ${user.name}`;
+    headerLeft.appendChild(greeting);
+  }
+}
+
+/* ───── SIDEBAR ───── */
 function getLinkLabel(link) {
   const textNode = Array.from(link.childNodes).find(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()
@@ -32,9 +62,9 @@ function setActiveLink(clickedLink, updateTitle = false) {
   );
   if (!links.length) return;
 
-  const hash = window.location.hash;
   let activeLink = clickedLink;
   if (!activeLink) {
+    const hash = window.location.hash;
     activeLink = hash ? links.find((link) => link.hash === hash) : null;
   }
   if (!activeLink) activeLink = links[0];
@@ -42,24 +72,9 @@ function setActiveLink(clickedLink, updateTitle = false) {
   links.forEach((link) => link.classList.remove('active'));
   activeLink.classList.add('active');
 
-  const mainTitle = document.querySelector('.main-title h2');
-  if (mainTitle) {
-    if (!mainTitle.dataset.defaultTitle) mainTitle.dataset.defaultTitle = mainTitle.textContent;
-    if (updateTitle || hash) {
-      mainTitle.textContent = getLinkLabel(activeLink).toUpperCase();
-    } else {
-      mainTitle.textContent = mainTitle.dataset.defaultTitle;
-    }
-  }
-}
-
-function scrollToHash(hash) {
-  const id = (hash || '').replace('#', '');
-  if (id) {
-    const target = document.getElementById(id);
-    if (target) target.scrollIntoView({ behavior: 'smooth' });
-  } else {
-    document.querySelector('.main-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+  if (updateTitle) {
+    const mainTitle = document.querySelector('.main-title h2');
+    if (mainTitle) mainTitle.textContent = getLinkLabel(activeLink).toUpperCase();
   }
 }
 
@@ -104,17 +119,105 @@ function addDashboardBackground() {
   document.body.prepend(video);
 }
 
+/* ───── BOOKINGS ───── */
+function saveBooking(booking) {
+  const bookings = getBookings();
+  bookings.push(booking);
+  localStorage.setItem(bookingStorageKey, JSON.stringify(bookings));
+}
+
+function loadMyBookings() {
+  const user = getCurrentUser();
+  const container = document.getElementById('my-bookings-list');
+  if (!container || !user) return;
+
+  const myBookings = getBookings().filter(b => b.email === user.email);
+
+  if (myBookings.length === 0) {
+    container.innerHTML = '<p class="muted" style="text-align:left;">You have no bookings yet. Book a service above!</p>';
+    return;
+  }
+
+  container.innerHTML = myBookings.map(b => `
+    <div class="feedback">
+      <b>${b.service} <span>${b.date} at ${b.time}</span></b>
+      <p>Payment: ${b.payment} · <span class="badge confirmed">Confirmed</span></p>
+    </div>
+  `).join('');
+}
+
+function loadAllBookings() {
+  const container = document.querySelector('#all-bookings-list tbody');
+  if (!container) return;
+
+  const bookings = getBookings();
+
+  if (bookings.length === 0) {
+    container.innerHTML = '<tr><td colspan="4" class="muted">No bookings yet.</td></tr>';
+    return;
+  }
+
+  container.innerHTML = bookings.map(b => `
+    <tr>
+      <td>${b.customerName}</td>
+      <td>${b.service}</td>
+      <td>${b.date}, ${b.time}</td>
+      <td><span class="badge confirmed">Confirmed</span></td>
+    </tr>
+  `).join('');
+}
+
+function loadAttendantBookings() {
+  const container = document.getElementById('attendant-bookings-list');
+  if (!container) return;
+
+  const bookings = getBookings();
+
+  if (bookings.length === 0) {
+    container.innerHTML = '<p class="muted" style="text-align:left;">No bookings yet.</p>';
+    return;
+  }
+
+  container.innerHTML = bookings.map(b => `
+    <div class="feedback">
+      <b>${b.customerName} <span>${b.service}</span></b>
+      <p>${b.date} at ${b.time} · Payment: ${b.payment} · <span class="badge confirmed">Confirmed</span></p>
+    </div>
+  `).join('');
+}
+
+function updateDynamicStats() {
+  const bookings = getBookings();
+  const users = getUsers();
+
+  const totalBookingsEl = document.querySelector('.stat-card:first-child strong');
+  if (totalBookingsEl) totalBookingsEl.textContent = bookings.length;
+
+  const customerCount = users.filter(u => u.role === 'customer').length;
+  const customerStatEl = document.querySelector('.system-summary div:first-child strong');
+  if (customerStatEl) customerStatEl.textContent = customerCount;
+
+  const myBookings = getCurrentUser()
+    ? getBookings().filter(b => b.email === getCurrentUser().email)
+    : [];
+  const bookingCountEl = document.querySelector('[href="#appointments"] .badge-count');
+  if (bookingCountEl) bookingCountEl.textContent = myBookings.length;
+}
+
+/* ───── DASHBOARD INIT ───── */
 function initialiseDashboard() {
   if (!document.body.classList.contains('dashboard-page')) return;
+
   addDashboardBackground();
+  displayCurrentUser();
+
   const sidebarBackdrop = document.createElement('button');
   sidebarBackdrop.type = 'button';
   sidebarBackdrop.className = 'sidebar-backdrop';
   sidebarBackdrop.setAttribute('aria-label', 'Close navigation menu');
-  sidebarBackdrop.addEventListener('click', () => {
-    closeSidebar();
-  });
+  sidebarBackdrop.addEventListener('click', closeSidebar);
   document.body.append(sidebarBackdrop);
+
   const sidebarList = document.querySelector('.sidebar-list');
   if (sidebarList && !sidebarList.querySelector('[data-action="logout"]')) {
     const logoutItem = document.createElement('li');
@@ -122,11 +225,13 @@ function initialiseDashboard() {
     logoutItem.innerHTML = '<a href="index.html" data-action="logout"><span class="material-icons-outlined">logout</span> Logout</a>';
     sidebarList.append(logoutItem);
   }
+
   document.querySelector('.menu-icon')?.addEventListener('click', (e) => {
     e.preventDefault();
     toggleSidebar();
   });
   document.querySelector('.close-sidebar')?.addEventListener('click', closeSidebar);
+
   document.querySelectorAll('.sidebar-list-item a').forEach((link) => {
     link.addEventListener('click', (event) => {
       if (link.dataset.action === 'logout') {
@@ -135,19 +240,19 @@ function initialiseDashboard() {
         window.location.href = 'index.html';
         return;
       }
-      const href = link.getAttribute('href') || '';
-      if (!href.startsWith('#')) {
-        closeSidebar();
-        return;
-      }
       event.preventDefault();
-      window.location.hash = href;
+      window.location.hash = link.hash;
       setActiveLink(link, true);
-      if (typeof updateDashboardView === 'function') updateDashboardView();
       closeSidebar();
       showToast(`${getLinkLabel(link)} selected.`);
+
+      if (link.hash === '#bookings' || link.hash === '#appointments') {
+        loadAllBookings();
+        loadMyBookings();
+      }
     });
   });
+
   document.querySelectorAll('.product-button').forEach((button) => {
     button.addEventListener('click', () => showToast('This action is ready to connect to your backend.'));
   });
@@ -160,6 +265,8 @@ function initialiseDashboard() {
       showToast('Notification sent to the selected customer.');
     });
   });
+
+  /* ───── BOOKING FORM ───── */
   const bookingForm = document.querySelector('.booking-form');
   const availabilityButton = document.getElementById('availability-button');
   const availabilityMessage = document.querySelector('.availability-message');
@@ -173,10 +280,12 @@ function initialiseDashboard() {
   }
 
   serviceSelect?.addEventListener('change', updateBookingSummary);
+
   availabilityButton?.addEventListener('click', () => {
     if (!bookingForm.reportValidity()) return;
     availabilityMessage.textContent = 'This time slot is available. You can proceed to payment.';
   });
+
   document.querySelectorAll('.payment-option').forEach((option) => {
     option.addEventListener('click', () => {
       document.querySelectorAll('.payment-option').forEach((item) => item.classList.remove('active'));
@@ -184,58 +293,66 @@ function initialiseDashboard() {
       option.querySelector('input').checked = true;
     });
   });
+
   bookingForm?.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!bookingForm.reportValidity()) return;
+
+    const user = getCurrentUser();
+    if (!user) {
+      showToast('Please log in first.', 'error');
+      return;
+    }
+
+    const formData = new FormData(bookingForm);
+    const [service, amount] = formData.get('service').split('|');
+    const date = formData.get('date');
+    const time = formData.get('time');
+    const payment = bookingForm.querySelector('input[name="payment"]:checked')?.value || 'Cash';
+
+    const booking = {
+      id: Date.now(),
+      customerName: user.name,
+      email: user.email,
+      service,
+      amount: parseInt(amount),
+      date,
+      time,
+      payment,
+      status: 'Confirmed',
+      createdAt: new Date().toISOString()
+    };
+
+    saveBooking(booking);
     updateBookingSummary();
-    showToast('Booking created successfully. Payment is recorded for this demo.');
+    showToast(`Booking confirmed! ${service} on ${date} at ${time}. Payment: ${payment}`);
+    bookingForm.reset();
+    updateBookingSummary();
+    updateDynamicStats();
   });
+
   updateBookingSummary();
   setActiveLink();
-  window.addEventListener('hashchange', () => {
-    setActiveLink();
-    if (typeof updateDashboardView === 'function') updateDashboardView();
-  });
-  // Remove potential UI-locking by ensuring sidebar-backdrop never blocks clicks permanently
-  // (Intentionally no global click handlers here; sidebar handled only by menu button + backdrop.)
+  window.addEventListener('hashchange', () => setActiveLink());
 
   document.querySelectorAll('.header-right .material-icons-outlined').forEach((icon) => {
     icon.setAttribute('tabindex', '0');
     icon.setAttribute('role', 'button');
-    const iconName = icon.textContent.trim();
-    icon.setAttribute('aria-label', `${iconName} panel`);
-    let action;
-    if (iconName === 'account_circle') {
-      action = () => { window.location.hash = '#profile'; };
-    } else {
-      action = () => showToast(`${iconName} panel opened.`);
-    }
+    icon.setAttribute('aria-label', `${icon.textContent.trim()} panel`);
+    const action = () => showToast(`${icon.textContent.trim()} panel opened.`);
     icon.addEventListener('click', action);
     icon.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') action();
     });
   });
 
-  document.querySelector('.back-button')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    window.location.hash = '';
-    document.querySelector('.main-container')?.scrollTo({ top: 0, behavior: 'smooth' });
-    setActiveLink(null, false);
-  });
-
-  document.querySelectorAll('.demo-form:not(.profile-form)').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!form.reportValidity()) return;
-      showToast('Saved successfully.');
-    });
-  });
-  document.querySelectorAll('.demo-button').forEach((button) => {
-    button.addEventListener('click', () => showToast('Action recorded.'));
-  });
-  initialiseProfile();
+  loadMyBookings();
+  loadAllBookings();
+  loadAttendantBookings();
+  updateDynamicStats();
 }
 
+/* ───── REGISTRATION ───── */
 function initialiseRegistration() {
   const form = document.querySelector('#register-form form');
   if (!form) return;
@@ -246,6 +363,22 @@ function initialiseRegistration() {
     const email = formData.get('email').trim().toLowerCase();
     const password = formData.get('password');
     const role = formData.get('role');
+
+    // ─── Password validation ───
+    const hasLetter = /[a-zA-Z]/.test(password);
+    const hasDigit = /\d/.test(password);
+    const hasSymbol = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
+    const isLongEnough = password.length >= 8;
+
+    if (!hasLetter || !hasDigit || !hasSymbol || !isLongEnough) {
+      showToast(
+        'Password must be at least 8 characters and include letters, digits, and symbols.',
+        'error'
+      );
+      return;
+    }
+    // ───────────────────────────
+
     const users = getUsers();
     if (users.some((user) => user.email === email)) {
       showToast('An account with this email already exists.', 'error');
@@ -258,6 +391,7 @@ function initialiseRegistration() {
   });
 }
 
+/* ───── LOGIN ───── */
 function initialiseLogin() {
   const form = document.querySelector('#login-form form');
   if (!form) return;
@@ -276,35 +410,9 @@ function initialiseLogin() {
   });
 }
 
-function initialiseProfile() {
-  const form = document.querySelector('.profile-form');
-  if (!form) return;
-  const current = JSON.parse(localStorage.getItem('carwash-current-user') || '{}');
-  if (current.name) form.querySelector('[name="name"]').value = current.name;
-  if (current.email) form.querySelector('[name="email"]').value = current.email;
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    const formData = new FormData(form);
-    const name = formData.get('name').trim();
-    const email = formData.get('email').trim().toLowerCase();
-    const users = getUsers();
-    const existing = users.find((user) => user.email === current.email);
-    if (existing) {
-      existing.name = name;
-      existing.email = email;
-    }
-    localStorage.setItem(userStorageKey, JSON.stringify(users));
-    localStorage.setItem('carwash-current-user', JSON.stringify({ ...current, name, email }));
-    showToast('Profile updated successfully.');
-  });
-}
-
+/* ───── BOOT ───── */
 document.addEventListener('DOMContentLoaded', () => {
   initialiseDashboard();
   initialiseRegistration();
   initialiseLogin();
-  if (typeof setupDashboardSwitcher === 'function') {
-    setupDashboardSwitcher();
-  }
 });

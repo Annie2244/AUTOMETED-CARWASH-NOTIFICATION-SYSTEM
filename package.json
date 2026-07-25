@@ -1,18 +1,13 @@
 {
   "name": "carwash-notification-system",
   "version": "1.0.0",
-  "description": "",
+  "description": "Frontend-only Car Wash Notification System",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "server": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "npx serve src/pages -p 3000"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "express": "^5.2.1"
-  }
+  "license": "ISC"
 }
