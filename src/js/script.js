@@ -143,7 +143,7 @@ function initialiseDashboard() {
       event.preventDefault();
       window.location.hash = href;
       setActiveLink(link, true);
-      scrollToHash(href);
+      if (typeof updateDashboardView === 'function') updateDashboardView();
       closeSidebar();
       showToast(`${getLinkLabel(link)} selected.`);
     });
@@ -192,10 +192,9 @@ function initialiseDashboard() {
   });
   updateBookingSummary();
   setActiveLink();
-  scrollToHash(window.location.hash);
   window.addEventListener('hashchange', () => {
     setActiveLink();
-    scrollToHash(window.location.hash);
+    if (typeof updateDashboardView === 'function') updateDashboardView();
   });
   // Remove potential UI-locking by ensuring sidebar-backdrop never blocks clicks permanently
   // (Intentionally no global click handlers here; sidebar handled only by menu button + backdrop.)
