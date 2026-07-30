@@ -53,11 +53,8 @@
           <div class="form-grid">
             <label>
               Choose a service
-              <select name="service" required>
-                <option value="Home cleaning|500">Home cleaning — KSh 500</option>
-                <option value="Car wash|400">Car wash — KSh 400</option>
-                <option value="Electrical service|800">Electrical service — KSh 800</option>
-                <option value="Painting|1000">Painting — KSh 1,000</option>
+              <select name="service" id="service-select" required>
+                <option value="">Select a service</option>
               </select>
             </label>
             <label>
@@ -66,11 +63,8 @@
             </label>
             <label>
               Select time
-              <select name="time" required>
-                <option>9:00 AM</option>
-                <option>10:30 AM</option>
-                <option>12:00 PM</option>
-                <option>2:00 PM</option>
+              <select name="time" id="time-select" required>
+                <option value="">Select a time</option>
               </select>
             </label>
           </div>
@@ -111,7 +105,7 @@
           <div>
             <p class="eyebrow">Booking summary</p>
             <h3>Your selected service</h3>
-            <p id="booking-summary">Car wash · KSh 400</p>
+            <p id="booking-summary">Select a service</p>
           </div>
           <button type="submit" class="primary-action">Pay now</button>
         </section>
