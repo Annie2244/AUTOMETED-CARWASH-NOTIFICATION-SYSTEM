@@ -11,6 +11,7 @@ const DB_PATH = path.join(rootDir, 'data', 'db.json');
 
 app.use(express.json());
 
+// Serve static assets
 app.use('/js', express.static(path.join(rootDir, 'src/js')));
 app.use('/css', express.static(path.join(rootDir, 'css')));
 
@@ -61,11 +62,10 @@ async function sendRegistrationEmail(name, email, role) {
     }
 }
 
-/* ===== CUSTOMERS / AUTH ===== */
+/* ===== CUSTOMERS / AUTH API ===== */
 
 app.get('/api/customers', (req, res) => {
     const db = readDB();
-    // Never send passwords to the frontend
     const safeCustomers = db.customers.map(({ password, ...rest }) => rest);
     res.json(safeCustomers);
 });
@@ -74,7 +74,7 @@ app.post('/api/register', async (req, res) => {
     const { name, email, password, role } = req.body || {};
 
     if (!name || !email || !password || !role) {
-        return res.status(400).json({ ok: false, error: 'Missing name, email, password, or role.' });
+        return res.status(400).json({ ok: false, error: 'Missing required fields.' });
     }
 
     const db = readDB();
@@ -88,7 +88,7 @@ app.post('/api/register', async (req, res) => {
         id: Date.now().toString(),
         name: name.trim(),
         email: emailLower,
-        password, // plain text for now — see note on hashing
+        password,
         role,
     };
     db.customers.push(customer);
@@ -130,7 +130,7 @@ app.put('/api/customers/:email', (req, res) => {
     res.json({ ok: true, user: safeCustomer });
 });
 
-/* ===== BOOKINGS ===== */
+/* ===== BOOKINGS API ===== */
 
 app.get('/api/bookings', (req, res) => {
     const db = readDB();
