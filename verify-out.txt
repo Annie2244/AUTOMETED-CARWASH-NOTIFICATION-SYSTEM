@@ -1,0 +1,4 @@
+/api/customers 500 {"error":"db.listCustomers is not a function"}
+/api/services 500 {"error":"db.listServices is not a function"}
+/api/payments 500 {"error":"db.listPayments is not a function"}
+/api/bookings 200 [{"id":4,"service":"Interior Detail","status":"pending","price":1800,"scheduled_at":"2026-07-30T19:29:59.458Z","customer_name":"Demo Customer","attendant_name":null},{"id":3,"service":"Exterior Wash","status":"confirmed","price":1200,"scheduled_at":"2026-07-29T19:29:59.451Z","customer_name":"Demo Customer","attendant_n
