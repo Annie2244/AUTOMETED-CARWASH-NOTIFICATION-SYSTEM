@@ -1,2 +1,2 @@
-require('./server.js');
+require('./src/js/server.js');
 

@@ -9,5 +9,17 @@
   },
   "keywords": [],
   "author": "",
+<<<<<<< HEAD
   "license": "ISC"
 }
+=======
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.2.1",
+    "pg": "^8.22.0",
+    "pg-mem": "^3.0.14"
+  }
+}
+>>>>>>> 9d54dec20a2fb943d36d589601b9a43fa80f763a
